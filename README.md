@@ -1,4 +1,4 @@
-# LifeSim
+# LifeSim2D
 
 **Browser-based autonomous evolutionary life simulation.**
 
@@ -34,8 +34,8 @@ Species diverge, predators emerge, colonies form, complexity grows — all witho
 ### Option 1 — Docker (recommended, no setup required)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/lifesim.git
-cd lifesim
+git clone https://github.com/cyberquixote/lifesim2d.git
+cd lifesim2d
 docker compose up
 ```
 
@@ -65,8 +65,8 @@ OLLAMA_BASE_URL=http://your-server:11434 docker compose up
 ### Option 2 — Local (Python + Node.js)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/lifesim.git
-cd lifesim
+git clone https://github.com/YOUR_USERNAME/lifesim2d.git
+cd lifesim2d
 
 make install    # installs Python deps + builds frontend (one-time)
 make run        # starts on http://localhost:8000
@@ -131,7 +131,7 @@ The simulation starts **paused** with a configuration screen. Set your parameter
 ## Architecture
 
 ```
-lifesim/
+lifesim2d/
 ├── backend/
 │   ├── main.py              # FastAPI — REST endpoints + WebSocket broadcast
 │   └── sim/
