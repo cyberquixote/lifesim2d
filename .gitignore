@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+.eggs/
+backend/dist/
+backend/build/
+*.spec
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Simulation save files (runtime data, not source)
+backend/saves/*.pkl
+backend/saves/*.json
+
+# Frontend build artifacts (dist is tracked — backend serves it directly, no Node.js needed to run)
+frontend/node_modules/
+
+# Logs
+*.log

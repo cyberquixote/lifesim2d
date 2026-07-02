@@ -1,0 +1,22 @@
+services:
+  lifesim:
+    build: .
+    image: lifesim:latest
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      # Point to your Ollama instance. Options:
+      #   Local Ollama on the host machine (Mac/Windows with Docker Desktop):
+      #     OLLAMA_BASE_URL=http://host.docker.internal:11434
+      #   Local Ollama on Linux host:
+      #     OLLAMA_BASE_URL=http://172.17.0.1:11434
+      #   Remote Ollama server:
+      #     OLLAMA_BASE_URL=http://your-server:11434
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    volumes:
+      # Persist simulation save files across container restarts
+      - lifesim-saves:/app/backend/saves
+    restart: unless-stopped
+
+volumes:
+  lifesim-saves:

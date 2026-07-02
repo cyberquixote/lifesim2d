@@ -1,0 +1,13 @@
+# Keep image lean — only copy what's needed
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/*.pyc
+**/*.pyo
+backend/saves
+.git
+.gitignore
+.env
+*.md
+docs/
+Makefile

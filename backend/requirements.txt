@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+neat-python
+numpy
+scipy
+msgpack
+requests
+pytest

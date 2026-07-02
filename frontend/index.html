@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LifeSim</title>
+  <style>
+    /* ── Theme ──────────────────────────────────────────────────────────── */
+    body.theme-light { filter: invert(1) hue-rotate(180deg); }
+    /* Re-invert canvas elements so simulation colours stay correct */
+    body.theme-light canvas,
+    body.theme-light #creature-canvas { filter: invert(1) hue-rotate(180deg); }
+
+    /* ── AI disabled mode ────────────────────────────────────────────────── */
+    body.ai-disabled #narrator-panel,
+    body.ai-disabled .sp-name-btn { display: none !important; }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0a12;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* TOP BAR */
+    #topbar {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 5px 14px;
+      background: #12121e;
+      border-bottom: 1px solid #2a2a40;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    #topbar h1 { font-size: 14px; font-weight: 700; color: #7c9eff; letter-spacing: 2px; }
+    .stat-pill { display: flex; align-items: center; gap: 5px; }
+    .stat-pill label { color: #556; font-size: 10px; text-transform: uppercase; }
+    .stat-pill span { font-weight: 600; color: #b0c4ff; min-width: 36px; }
+    .stat-pill.year span { color: #ffcc66; }
+    .stat-pill.gen span { color: #88ffcc; }
+    #status-dot { width: 7px; height: 7px; border-radius: 50%; background: #3c3; margin-left: auto; }
+
+    /* MAIN AREA */
+    #main { display: flex; flex: 1; overflow: hidden; }
+
+    /* CANVAS */
+    #canvas-wrap { flex: 1; position: relative; overflow: hidden; min-width: 200px; }
+    #canvas-wrap canvas { display: block; }
+
+    /* SIDEBAR resize handle */
+    #sidebar-handle {
+      width: 5px; cursor: ew-resize;
+      background: #1a1a30; flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    #sidebar-handle:hover { background: #3a3aaa; }
+
+    /* SIDEBAR */
+    #sidebar {
+      width: 320px;
+      min-width: 200px;
+      max-width: 600px;
+      background: #0e0e1a;
+      border-left: 1px solid #2a2a40;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .panel { padding: 9px 11px; border-bottom: 1px solid #1e1e30; }
+    .panel h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #5566aa; margin-bottom: 7px; }
+
+    /* Charts */
+    #pop-chart-wrap { height: 100px; }
+    #species-chart-wrap { height: 80px; }
+
+    /* Creature viewer */
+    #creature-panel { display: none; }
+    #creature-panel.visible { display: block; }
+    #creature-canvas-wrap {
+      display: flex; gap: 12px; align-items: flex-start;
+    }
+    #creature-canvas {
+      border: 1px solid #2a2a40;
+      border-radius: 6px;
+      background: #050510;
+      flex-shrink: 0;
+    }
+    #creature-info { font-size: 11px; line-height: 1.8; flex: 1; }
+    #creature-info .stage-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      background: #1e2a50;
+      color: #88aaff;
+      margin-bottom: 6px;
+    }
+    .genome-row { display: flex; gap: 5px; align-items: center; margin-bottom: 2px; }
+    .genome-row label { font-size: 10px; color: #556; width: 80px; flex-shrink: 0; }
+    .genome-bar-bg { flex: 1; height: 5px; background: #1e1e30; border-radius: 2px; }
+    .genome-bar { height: 100%; border-radius: 2px; }
+    .genome-row span { font-size: 10px; color: #88a; width: 36px; text-align: right; }
+
+    /* Lineage */
+    #lineage-info { font-size: 11px; color: #778; line-height: 1.8; }
+    #lineage-chain { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+    .ancestor-chip {
+      font-size: 10px; padding: 1px 6px; border-radius: 10px;
+      background: #1a1a30; border: 1px solid #3a3a60; color: #88aaff;
+    }
+
+    /* Species gallery */
+    #species-gallery { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px; max-height: 200px; overflow-y: auto; }
+    .species-card {
+      width: 70px; cursor: pointer;
+      background: #0a0a18; border: 1px solid #2a2a40; border-radius: 4px;
+      padding: 4px; text-align: center; transition: border-color 0.15s;
+    }
+    .species-card:hover { border-color: #5577ff !important; }
+    .sp-label { font-size: 9px; color: #667; margin-top: 2px; }
+    .sp-pop { font-size: 11px; color: #99b; font-weight: 600; }
+
+    /* Event log */
+    #event-log { max-height: 140px; overflow-y: auto; font-size: 11px; }
+    .event-entry {
+      padding: 4px 6px; margin-bottom: 3px;
+      border-left: 2px solid #334;
+      color: #99aacc;
+      line-height: 1.5;
+    }
+    .event-entry.sentience { border-color: #aa66ff; color: #cc99ff; }
+    .event-entry.generation_milestone { border-color: #44aa66; color: #77ffaa; }
+    .event-entry .year-tag { color: #556; font-size: 10px; }
+    #event-log:empty::after { content: 'Waiting for events…'; color: #334; font-style: italic; }
+
+    /* Narrator */
+    #narrator-box {
+      font-style: italic; font-size: 11px; color: #99aacc;
+      line-height: 1.6; min-height: 36px;
+      border-left: 2px solid #5566aa; padding-left: 8px;
+    }
+    #narrator-status { font-size: 10px; color: #445; margin-top: 4px; }
+    .ollama-btn {
+      font-size: 10px; padding: 3px 8px;
+      background: #1a1a40; border: 1px solid #3a3aaa;
+      color: #8899cc; border-radius: 3px; cursor: pointer; margin-top: 5px;
+    }
+    .ollama-btn:hover { background: #252570; color: #aabbff; }
+
+    /* Launch / setup modal */
+    #launch-modal {
+      display: flex; position: fixed; inset: 0; z-index: 200;
+      background: rgba(0,0,0,0.88); align-items: center; justify-content: center;
+    }
+    #launch-modal.hidden { display: none; }
+    #launch-box {
+      background: #0e0e1e; border: 1px solid #3a3a70; border-radius: 10px;
+      padding: 28px 32px; width: 420px; max-width: 95vw;
+    }
+    #launch-box h1 { font-size: 22px; letter-spacing: 3px; color: #7c9eff; margin: 0 0 4px; }
+    #launch-box .sub { font-size: 11px; color: #445; margin-bottom: 22px; }
+    .launch-row { margin-bottom: 16px; }
+    .launch-row label { display: block; font-size: 10px; color: #667; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+    .launch-row .row-ctrl { display: flex; align-items: center; gap: 10px; }
+    .launch-row input[type=range] { flex: 1; }
+    .launch-row .val { font-size: 12px; color: #99b; width: 44px; text-align: right; font-family: monospace; }
+    .launch-hint { font-size: 10px; color: #334; margin-top: 3px; }
+    #btn-launch {
+      width: 100%; padding: 10px; margin-top: 8px;
+      background: #1e3080; border: 1px solid #4466cc; border-radius: 6px;
+      color: #aaccff; font-size: 13px; letter-spacing: 1px; cursor: pointer;
+      transition: background 0.2s;
+    }
+    #btn-launch:hover { background: #2a4aaa; color: #cce; }
+
+    /* Settings modal */
+    #settings-modal {
+      display: none; position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.7); align-items: center; justify-content: center;
+    }
+    #settings-modal.open { display: flex; }
+    #settings-box {
+      background: #12121e; border: 1px solid #3a3a60; border-radius: 8px;
+      padding: 20px; width: 380px; max-width: 95vw;
+    }
+    #settings-box h2 { font-size: 13px; color: #7c9eff; margin-bottom: 14px; letter-spacing: 1px; }
+    .settings-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+    .settings-row label { font-size: 10px; color: #556; text-transform: uppercase; }
+    .settings-row input {
+      background: #0a0a18; border: 1px solid #3a3a60; color: #ccd;
+      border-radius: 4px; padding: 5px 8px; font-size: 12px; font-family: monospace;
+    }
+    .settings-row input:focus { outline: none; border-color: #5577ff; }
+    .settings-hint { font-size: 10px; color: #445; margin-top: 2px; }
+    #settings-status { font-size: 11px; margin: 10px 0; min-height: 16px; }
+    .settings-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+
+    /* Save/Load modal */
+    #saves-modal {
+      display: none; position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.7); align-items: center; justify-content: center;
+    }
+    #saves-modal.open { display: flex; }
+    #saves-box {
+      background: #12121e; border: 1px solid #3a3a60; border-radius: 8px;
+      padding: 20px; width: 440px; max-width: 95vw; max-height: 80vh; overflow-y: auto;
+    }
+    #saves-box h2 { font-size: 13px; color: #7c9eff; margin-bottom: 14px; }
+    #saves-list { margin-bottom: 14px; }
+    .save-entry {
+      display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+      border-bottom: 1px solid #1e1e30; font-size: 11px;
+    }
+    .save-entry:hover { background: #1a1a2a; }
+    .save-name { flex: 1; color: #99b; font-family: monospace; }
+    .save-meta { color: #445; font-size: 10px; white-space: nowrap; }
+    .save-load-btn { font-size: 10px; padding: 2px 7px; background: #1a2a50; border: 1px solid #3a5a80; color: #88aaff; border-radius: 3px; cursor: pointer; }
+    .save-load-btn:hover { background: #253560; }
+    #save-label-input {
+      background: #0a0a18; border: 1px solid #3a3a60; color: #ccd;
+      border-radius: 4px; padding: 4px 8px; font-size: 12px; width: 160px;
+    }
+
+    /* BOTTOM BAR */
+    #bottombar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 14px;
+      background: #12121e;
+      border-top: 1px solid #2a2a40;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .ctrl-group {
+      display: flex; align-items: center; gap: 7px;
+      padding-right: 12px; border-right: 1px solid #2a2a40;
+    }
+    .ctrl-group:last-child { border-right: none; }
+    .ctrl-group > label { font-size: 10px; color: #556; white-space: nowrap; }
+
+    button {
+      background: #1e2040; color: #9ab; border: 1px solid #3a3a60;
+      border-radius: 4px; padding: 3px 9px; cursor: pointer; font-size: 11px;
+      transition: background 0.15s;
+    }
+    button:hover { background: #2a2e60; color: #cdf; }
+    button.active { background: #2a4a80; color: #7cf; border-color: #4a7aff; }
+
+    input[type=range] {
+      -webkit-appearance: none; width: 80px; height: 3px;
+      background: #2a2a50; border-radius: 2px; outline: none; cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 11px; height: 11px;
+      border-radius: 50%; background: #5577ff; cursor: pointer;
+    }
+
+    .slider-group { display: flex; flex-direction: column; gap: 3px; }
+    .slider-row { display: flex; align-items: center; gap: 5px; }
+    .slider-row label { font-size: 10px; color: #556; width: 88px; }
+    .slider-row span { font-size: 10px; color: #88a; width: 30px; }
+
+    .event-btn { background: #301020; border-color: #602040; color: #f88; }
+    .event-btn:hover { background: #501030; color: #faa; }
+
+    /* Narration history */
+    #narration-history {
+      margin-top: 6px; max-height: 72px; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: #2a2a50 transparent;
+    }
+    #narration-history::-webkit-scrollbar { width: 4px; }
+    #narration-history::-webkit-scrollbar-thumb { background: #2a2a50; border-radius: 2px; }
+    .narrate-sep { border: none; border-top: 1px solid #1e1e30; margin: 4px 0; }
+    .narrate-old { font-size: 10px; color: #445; font-style: italic; line-height: 1.35; }
+
+    /* Ecology panel */
+    .eco-label { font-size: 10px; color: #778; margin-bottom: 3px; }
+    .eco-legend { font-size: 9px; color: #556; margin-top: 3px; display: flex; gap: 8px; }
+    #diet-ratio-bar {
+      height: 14px; border-radius: 4px; overflow: hidden;
+      display: flex; background: #111;
+    }
+    #diet-herb { background: #2a8a2a; transition: width 0.5s; }
+    #diet-omni { background: #8a8a22; transition: width 0.5s; }
+    #diet-carn { background: #8a2222; transition: width 0.5s; }
+
+    /* Phylogeny tree */
+    #phylo-tree { overflow-x: auto; overflow-y: auto; max-height: 180px; }
+    #phylo-tree svg text { fill: #889; font-size: 9px; font-family: monospace; }
+
+    /* Modal overlay */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7); z-index: 1000;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: #14142a; border: 1px solid #3a3a60;
+      border-radius: 8px; padding: 18px; max-width: 440px; width: 92%;
+      max-height: 80vh; overflow-y: auto; position: relative;
+    }
+    .modal-close {
+      position: absolute; top: 8px; right: 10px;
+      background: none; border: none; color: #779; font-size: 14px;
+      cursor: pointer; padding: 2px 6px;
+    }
+    .modal-close:hover { color: #fff; }
+    #modal-content h2 { font-size: 14px; color: #ccddff; margin: 0 0 10px; }
+    .genome-bar-row { margin: 4px 0; }
+    .genome-bar-label { font-size: 10px; color: #778; display: flex; justify-content: space-between; margin-bottom: 2px; }
+    .genome-bar-track { height: 6px; background: #1a1a30; border-radius: 3px; }
+    .genome-bar-fill { height: 6px; border-radius: 3px; background: #4477cc; }
+
+    select {
+      background: #1a1a30; color: #88aacc; border: 1px solid #3a3a60;
+      border-radius: 3px; padding: 2px 5px; font-size: 11px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <!-- Launch / setup screen -->
+  <div id="launch-modal">
+    <div id="launch-box">
+      <h1>LIFESIM</h1>
+      <div class="sub">Autonomous evolutionary simulation — configure before launch</div>
+
+      <div class="launch-row">
+        <label>Initial Population</label>
+        <div class="row-ctrl">
+          <input type="range" id="lc-pop" min="2" max="500" value="2" />
+          <span class="val" id="lc-pop-val">2</span>
+        </div>
+        <div class="launch-hint">Minimum 2 (one ♂ + one ♀). The first pair is always opposite-gender to guarantee sexual reproduction from tick 1.</div>
+      </div>
+
+      <div class="launch-row">
+        <label>Evolutionary Pressure <span style="color:#334;font-size:9px;text-transform:none;letter-spacing:0">(mutation speed)</span></label>
+        <div class="row-ctrl">
+          <input type="range" id="lc-mut" min="1" max="200" value="10" />
+          <span class="val" id="lc-mut-val">0.1×</span>
+        </div>
+        <div class="launch-hint">Low = slow realistic evolution. High = rapid experimental divergence.</div>
+      </div>
+
+      <div class="launch-row">
+        <label>Food Abundance</label>
+        <div class="row-ctrl">
+          <input type="range" id="lc-food" min="10" max="500" value="100" />
+          <span class="val" id="lc-food-val">1.0</span>
+        </div>
+        <div class="launch-hint">How rich the environment starts. Affects early survival pressure.</div>
+      </div>
+
+      <div class="launch-row">
+        <label>Longevity</label>
+        <div class="row-ctrl">
+          <input type="range" id="lc-lifespan" min="20" max="400" value="100" />
+          <span class="val" id="lc-lifespan-val">1.0×</span>
+        </div>
+        <div class="launch-hint">Multiplier on organism lifespan. Higher = slower generational turnover.</div>
+      </div>
+
+      <div class="launch-row">
+        <label>Species Barrier</label>
+        <div class="row-ctrl">
+          <input type="range" id="lc-barrier" min="0" max="100" value="0" />
+          <span class="val" id="lc-barrier-val">Off</span>
+        </div>
+        <div class="launch-hint">0 = free mating across species. Higher = stricter mating isolation (promotes divergence).</div>
+      </div>
+
+      <button id="btn-launch">▶ Launch Simulation</button>
+    </div>
+  </div>
+
+  <div id="topbar">
+    <h1>LIFESIM</h1>
+    <div class="stat-pill"><label data-i18n="lbl-pop">Pop</label><span id="stat-pop">0</span></div>
+    <div class="stat-pill"><label data-i18n="lbl-mutations">Mutations</label><span id="stat-mutations" style="color:#ff88cc">0</span></div>
+    <div class="stat-pill"><label data-i18n="lbl-species">Species</label><span id="stat-species" style="color:#ffaa44">0</span></div>
+    <div class="stat-pill gen"><label data-i18n="lbl-maxgen">Max Gen</label><span id="stat-gen">0</span></div>
+    <div class="stat-pill" id="season-pill" title="Current season"><span id="stat-season">🌸</span></div>
+    <div class="stat-pill year"><label data-i18n="lbl-year">Year</label><span id="stat-year">0</span></div>
+    <div class="stat-pill year"><label data-i18n="lbl-day">Day</label><span id="stat-day">0</span></div>
+    <div class="stat-pill"><label data-i18n="lbl-tick">Tick</label><span id="stat-tick">0</span></div>
+    <div class="stat-pill"><label data-i18n="lbl-food">Food</label><span id="stat-food">0</span></div>
+    <div class="stat-pill"><label data-i18n="lbl-temp">Temp</label><span id="stat-temp">77°F</span></div>
+    <div class="stat-pill"><label data-i18n="lbl-tickms">ms/tick</label><span id="stat-tickms">0</span></div>
+    <div class="stat-pill"><label data-i18n="lbl-eldest">Eldest</label><span id="stat-oldest" style="color:#aaffcc">0t</span></div>
+    <div id="status-dot"></div>
+    <button id="btn-theme" title="Toggle dark/light mode" style="font-size:14px;padding:2px 7px;margin-left:4px">🌙</button>
+    <select id="lang-select" title="Language" style="margin-left:2px">
+      <option value="en">EN</option>
+      <option value="es">ES</option>
+      <option value="pt">PT</option>
+    </select>
+  </div>
+
+  <div id="main">
+    <div id="canvas-wrap"></div>
+    <div id="sidebar-handle" title="Drag to resize sidebar"></div>
+    <div id="sidebar">
+      <div class="panel">
+        <h3 data-i18n="panel-population">Population</h3>
+        <div id="pop-chart-wrap"><canvas id="pop-chart"></canvas></div>
+      </div>
+
+      <div class="panel">
+        <h3>Mutations <span id="mutation-total" style="color:#ff88cc;font-size:11px;font-weight:600"></span> &nbsp;·&nbsp; Species <span id="species-total" style="color:#ffaa44;font-size:11px;font-weight:600">0</span></h3>
+        <div id="species-chart-wrap"><canvas id="species-chart"></canvas></div>
+      </div>
+
+      <div class="panel" id="gallery-panel">
+        <h3 data-i18n="panel-species-gallery">Species Gallery</h3>
+        <div id="species-gallery"></div>
+      </div>
+
+      <div class="panel" id="creature-panel">
+        <h3 data-i18n="panel-selected">Selected Creature</h3>
+        <div id="creature-canvas-wrap">
+          <canvas id="creature-canvas" width="120" height="140"></canvas>
+          <div id="creature-info"></div>
+        </div>
+        <div id="lineage-info" style="margin-top:8px"></div>
+        <button id="btn-follow" style="margin-top:6px;width:100%">📍 Follow Organism</button>
+      </div>
+
+      <div class="panel">
+        <h3 data-i18n="panel-events">Events</h3>
+        <div id="event-log"></div>
+      </div>
+
+      <div class="panel" id="narrator-panel">
+        <h3 data-i18n="panel-narrator">Narrator <span id="narrator-status">(checking Ollama…)</span></h3>
+        <div id="narrator-box">The primordial world awakens…</div>
+        <div id="narration-history"></div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
+          <button class="ollama-btn" id="btn-narrate">▶ Narrate Latest Event</button>
+          <button class="ollama-btn" id="btn-auto-narrate" title="Auto-narrate every 60s">⏱ Auto On</button>
+          <button class="ollama-btn" id="btn-yearly-report" title="AI-generated annual summary">📋 Annual Report</button>
+          <button class="ollama-btn" id="btn-tts" title="Toggle voice narration">🔇 Voice Off</button>
+          <button class="ollama-btn" id="btn-belief" style="display:none">🙏 Generate Belief System</button>
+        </div>
+      </div>
+
+      <div class="panel" id="ecology-panel">
+        <h3 data-i18n="panel-ecology">Ecology</h3>
+        <div class="eco-label">Diet distribution</div>
+        <div id="diet-ratio-bar">
+          <div id="diet-herb" title="Herbivores"></div>
+          <div id="diet-omni" title="Omnivores"></div>
+          <div id="diet-carn" title="Carnivores"></div>
+        </div>
+        <div class="eco-legend">
+          <span style="color:#44cc44">■ Herb</span>&nbsp;
+          <span style="color:#cccc44">■ Omni</span>&nbsp;
+          <span style="color:#cc4444">■ Carn</span>
+        </div>
+        <div class="eco-label" style="margin-top:8px">Body stage distribution</div>
+        <div id="complexity-bar" style="height:14px;border-radius:4px;overflow:hidden;display:flex;background:#111"></div>
+        <div id="complexity-legend" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:3px;font-size:9px;color:#556"></div>
+      </div>
+
+      <div class="panel" id="phylo-panel">
+        <h3 data-i18n="panel-phylogeny">Phylogeny</h3>
+        <div id="phylo-tree"></div>
+      </div>
+
+      <div class="panel" id="drift-panel">
+        <h3 data-i18n="panel-drift">Genetic Drift</h3>
+        <div style="height:80px"><canvas id="drift-chart"></canvas></div>
+        <div style="font-size:9px;color:#556;margin-top:3px">Distance of population centroid from primordial genome</div>
+      </div>
+
+      <div class="panel" id="tools-panel">
+        <h3 data-i18n="panel-tools">Tools</h3>
+        <button id="btn-screenshot" data-i18n="btn-screenshot" style="width:100%;margin-bottom:6px">📷 Screenshot</button>
+        <div data-i18n="tools-autopause" style="font-size:10px;color:#556;margin-bottom:8px">Auto-pause on event:</div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:11px;margin-bottom:4px;cursor:pointer">
+          <input type="checkbox" id="chk-pause-speciation"> <span data-i18n="chk-speciation">New Species</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:11px;cursor:pointer">
+          <input type="checkbox" id="chk-pause-extinction"> <span data-i18n="chk-extinction">Extinction</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Species detail modal -->
+  <div id="species-modal" class="modal-overlay">
+    <div class="modal-box">
+      <button class="modal-close" id="modal-close">✕</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <div id="bottombar">
+    <div class="ctrl-group">
+      <button id="btn-pause" data-i18n="btn-pause">⏸ Pause</button>
+      <button id="btn-step" data-i18n="btn-step">⏭ Step</button>
+      <button id="btn-boost" data-i18n="btn-boost" title="Hold for 10× hyper-speed">⚡ Boost</button>
+      <label data-i18n="lbl-speed">Speed</label>
+      <input type="range" id="speed-slider" min="0" max="100" value="50" />
+      <span id="speed-label">1×</span>
+    </div>
+
+    <div class="ctrl-group slider-group">
+      <div class="slider-row">
+        <label>Food Abundance</label>
+        <input type="range" id="sl-food" min="10" max="500" value="100" />
+        <span id="lbl-food">1.0</span>
+      </div>
+      <div class="slider-row">
+        <label>Mutation Rate</label>
+        <input type="range" id="sl-mut" min="1" max="200" value="10" />
+        <span id="lbl-mut">1.0</span>
+      </div>
+      <div class="slider-row">
+        <label>Temperature</label>
+        <input type="range" id="sl-temp" min="0" max="100" value="50" />
+        <span id="lbl-temp">0.5</span>
+      </div>
+      <div class="slider-row">
+        <label>Species Barrier</label>
+        <input type="range" id="sl-barrier" min="0" max="100" value="0" />
+        <span id="lbl-barrier">Off</span>
+      </div>
+      <div class="slider-row">
+        <label>Longevity</label>
+        <input type="range" id="sl-lifespan" min="20" max="400" value="100" />
+        <span id="lbl-lifespan">1.0×</span>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <label>Behavior</label>
+      <select id="behavior-select">
+        <option value="auto">🤖 Auto</option>
+        <option value="neutral">⚪ Neutral</option>
+        <option value="expansionist">🔴 Expansionist</option>
+        <option value="defensive">🔵 Defensive</option>
+        <option value="cooperative">🟢 Cooperative</option>
+        <option value="survival">🟡 Survival</option>
+        <option value="spiritual">✨ Spiritual</option>
+      </select>
+    </div>
+
+    <div class="ctrl-group">
+      <label>Events</label>
+      <button class="event-btn" id="btn-drought" data-i18n="btn-drought">🔥 Drought</button>
+      <button class="event-btn" id="btn-boom" data-i18n="btn-boom">🌿 Boom</button>
+      <button class="event-btn" id="btn-plague" data-i18n="btn-plague">☠️ Plague</button>
+      <button class="event-btn" id="btn-spawn-predator" title="Spawn an apex predator — large, gray, hunts all organisms" style="color:#bbb;border-color:#555">🦈 Predator</button>
+    </div>
+
+    <div class="ctrl-group" style="margin-left:auto">
+      <button id="btn-territories" title="Toggle species territory bubbles (off by default)">🗺 Territories</button>
+      <button id="btn-save" data-i18n="btn-save" title="Save world state">💾 Save</button>
+      <button id="btn-load" data-i18n="btn-load" title="Load saved state">📂 Load</button>
+      <button id="btn-restart" data-i18n="btn-restart" title="Restart simulation" style="color:#f88;border-color:#602040">↺ Restart</button>
+      <button id="btn-settings" data-i18n="btn-settings" title="Settings">⚙ Settings</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal">
+    <div id="settings-box">
+      <h2>⚙ SETTINGS</h2>
+      <div class="settings-row">
+        <label>Ollama Server URL</label>
+        <input type="text" id="settings-ollama-url" placeholder="http://192.168.1.50:11434" />
+        <div class="settings-hint">Leave blank to use default (localhost:11434). Set OLLAMA_BASE_URL env var for permanent change.</div>
+      </div>
+      <div class="settings-row">
+        <label>Fast model (event narration)</label>
+        <input type="text" id="settings-fast-model" placeholder="llama3.2:3b" />
+      </div>
+      <div class="settings-row">
+        <label>Deep model (beliefs / species names)</label>
+        <input type="text" id="settings-deep-model" placeholder="mistral:7b" />
+      </div>
+      <div class="settings-row" style="flex-direction:row;align-items:center;gap:10px">
+        <label style="margin:0">Enable AI features (Ollama)</label>
+        <input type="checkbox" id="settings-ai-enabled" checked style="width:16px;height:16px;cursor:pointer" />
+      </div>
+      <div id="settings-status"></div>
+      <div class="settings-btns">
+        <button id="settings-cancel" style="background:#1e1e30">Cancel</button>
+        <button id="settings-save" style="background:#1a3060;border-color:#3a70cc;color:#88aaff">Test &amp; Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saves Modal -->
+  <div id="saves-modal">
+    <div id="saves-box">
+      <h2>💾 SAVES</h2>
+      <div id="saves-list"><div style="color:#445;font-size:11px">Loading…</div></div>
+      <div style="display:flex;align-items:center;gap:8px;border-top:1px solid #1e1e30;padding-top:10px">
+        <input id="save-label-input" placeholder="Label (optional)" />
+        <button id="saves-save-btn" style="background:#1a3060;border-color:#3a70cc;color:#88aaff">💾 Save Now</button>
+        <button id="saves-close-btn" style="margin-left:auto">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

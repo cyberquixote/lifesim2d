@@ -1,0 +1,19 @@
+{
+  "name": "lifesim-frontend",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@msgpack/msgpack": "^3.0.0",
+    "chart.js": "^4.4.0",
+    "d3": "^7.9.0",
+    "pixi-viewport": "^6.0.3",
+    "pixi.js": "^8.0.0"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}
